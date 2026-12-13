@@ -1,0 +1,256 @@
+[project]
+name = "logs-analyzer"
+version = "0.5.0"
+description = "Service standalone d'analyse de logs SEO (inspiration Botify/OnCrawl)"
+requires-python = ">=3.12"
+
+dependencies = [
+  "fastapi>=0.115.0",
+  "uvicorn[standard]>=0.32.0",
+  "pydantic>=2.9.0",
+  "pydantic-settings>=2.6.0",
+  "structlog>=24.4.0",
+  "httpx>=0.28.0",
+  "duckdb>=1.1.0,<2",
+  "selectolax>=0.3.27",
+  "python-multipart>=0.0.18",
+  "celery[redis]>=5.4.0",
+  "redis>=5.2.0",
+  # kombu (transport redis de celery) importe packaging.version sans le
+  # déclarer — absent de l'image prod pip, le worker crashait au boot
+  # (ModuleNotFoundError: packaging). Déclaré explicitement.
+  "packaging>=23.0",
+  "sse-starlette>=2.1.3",
+  "prometheus-client>=0.21.0",
+  "openpyxl>=3.1.0",
+  "sqlglot>=27.0.0",
+  "croniter>=2.0.0",
+  "rarfile>=4.2",
+  "google-auth>=2.35.0",
+  "google-api-python-client>=2.150.0",
+  "pyjwt>=2.9.0",
+  "argon2-cffi>=23.1.0",
+  "boto3>=1.43.13",
+  "cryptography>=48.0.0",
+  "paramiko>=5.0.0",
+  "google-cloud-storage>=3.10.1",
+  "azure-storage-blob>=12.29.0",
+  # zoneinfo (timezones IANA des parsers) n'a pas de base tz système sous
+  # Windows ; le package tzdata la fournit partout de façon uniforme.
+  "tzdata>=2024.1",
+]
+
+[project.optional-dependencies]
+# Phase 4.6 — tracing OpenTelemetry (opt-in, off par défaut). Installer
+# avec `pip install .[otel]` puis régler OTEL_ENABLED=true.
+otel = [
+  "opentelemetry-sdk>=1.27.0",
+  "opentelemetry-exporter-otlp-proto-grpc>=1.27.0",
+  "opentelemetry-instrumentation-fastapi>=0.48b0",
+  "opentelemetry-instrumentation-celery>=0.48b0",
+]
+# Phase 4.4 — backend metadata PostgreSQL (opt-in via METADATA_DB_URL).
+# Installer avec `pip install .[postgres]` ; SQLite reste le défaut.
+postgres = [
+  "psycopg[binary]>=3.2.0",
+]
+dev = [
+  "pytest>=8.3.0",
+  "pytest-asyncio>=0.24.0",
+  "pytest-cov>=5.0.0",
+  "pytest-mock>=3.14.0",
+  "pytest-httpx>=0.32.0",
+  "ruff>=0.7.0",
+  "mypy>=1.13.0",
+  "pre-commit>=4.0.0",
+  "types-python-dateutil>=2.9.0.20241003",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/logs_analyzer"]
+
+# ---------------------------------------------------------------------------
+# pytest
+# ---------------------------------------------------------------------------
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+asyncio_mode = "auto"
+addopts = [
+  "-ra",
+  "--strict-markers",
+  "--strict-config",
+  "--tb=short",
+]
+markers = [
+  "slow: tests longs (>2s), exclus du run par défaut",
+  "integration: tests d'intégration (DuckDB réel, FastAPI TestClient)",
+  "e2e: tests end-to-end",
+]
+filterwarnings = [
+  "error",
+  # DuckDB peut émettre des warnings sur certaines versions
+  "ignore::DeprecationWarning:duckdb.*",
+  # Tests in-process SFTP (paramiko) + HTTP mock (moto/boto3) ouvrent
+  # des sockets locaux dont la fermeture est confiée à des threads
+  # daemon. Sous Windows + Python 3.12, le GC peut fire le
+  # ``ResourceWarning("unclosed socket")`` / "unclosed event loop"
+  # APRÈS la fin du test qui détient la fixture, et pytest le récolte
+  # sur le test suivant via ``PytestUnraisableExceptionWarning``. Pas
+  # de bug prod (le code applicatif ne crée pas ces sockets) — on
+  # désescalade cette catégorie pour ne plus avoir de flakes
+  # cross-tests aléatoires (1 fail sur 855 dans le full suite avant
+  # le filtre).
+  "ignore::pytest.PytestUnraisableExceptionWarning",
+]
+
+# ---------------------------------------------------------------------------
+# coverage
+# ---------------------------------------------------------------------------
+[tool.coverage.run]
+source = ["src/logs_analyzer"]
+branch = true
+omit = [
+  "*/migrations/*",
+  "*/__init__.py",
+]
+
+[tool.coverage.report]
+exclude_lines = [
+  "pragma: no cover",
+  "raise NotImplementedError",
+  "if TYPE_CHECKING:",
+  "if __name__ == .__main__.:",
+]
+show_missing = true
+skip_covered = false
+
+# ---------------------------------------------------------------------------
+# ruff
+# ---------------------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+extend-exclude = [
+  "build",
+  "dist",
+  ".venv",
+  "data",
+]
+
+[tool.ruff.lint]
+select = [
+  "E",      # pycodestyle errors
+  "F",      # pyflakes
+  "W",      # pycodestyle warnings
+  "I",      # isort
+  "UP",     # pyupgrade (Python 3.12 idioms)
+  "B",      # bugbear (common bugs)
+  "SIM",    # flake8-simplify
+  "ASYNC",  # flake8-async
+  "S",      # bandit (security)
+  "C4",     # comprehensions
+  "T20",    # print/pprint
+  "RUF",    # ruff-specific
+]
+ignore = [
+  "E501",   # line-too-long (formatter handles)
+  "S101",   # use of assert (OK in tests)
+  "S104",   # bind 0.0.0.0 (intentional in dev container)
+  "B008",   # function call in default arg (FastAPI Depends)
+  # TC* family : avec `from __future__ import annotations` actif partout,
+  # tous les imports sont déjà déférés. Déplacer vers TYPE_CHECKING n'apporte
+  # rien et complique la lecture. Pydantic/FastAPI ont besoin des types
+  # en runtime de toutes façons (model validators, dependencies).
+  "TC001",
+  "TC002",
+  "TC003",
+  # `×` (multiplication sign) volontairement utilisé dans les messages
+  # d'erreur utilisateur lisibles ("ratio 1000×"), et `×`/`∪` dans les
+  # docstrings/commentaires français ("logs × crawl", "hot ∪ cold")
+  "RUF001",
+  "RUF002",
+  "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+  "S101",   # asserts allowed in tests
+  "S105",   # hardcoded passwords in fixtures
+  "S106",   # hardcoded passwords in fixtures
+  "S311",   # random for non-crypto in fixtures
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["logs_analyzer"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+# ---------------------------------------------------------------------------
+# mypy
+# ---------------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+disallow_any_generics = true
+disallow_untyped_decorators = true
+no_implicit_reexport = true
+show_error_codes = true
+pretty = true
+files = ["src/logs_analyzer", "tests"]
+
+[[tool.mypy.overrides]]
+module = [
+  "duckdb",
+  "duckdb.*",
+  "selectolax.*",
+  "rarfile",
+  "paramiko",
+  "paramiko.*",
+  "boto3",
+  "boto3.*",
+  "botocore.*",
+  "google.cloud",
+  "google.cloud.*",
+  "googleapiclient.*",
+  "celery",
+  "celery.*",
+  "croniter",
+  # Phase 4.6 — libs OTel optionnelles (groupe extra ``otel``, non
+  # installées par défaut ni en CI mypy).
+  "opentelemetry.*",
+  # Phase 4.4 — psycopg optionnel (groupe extra ``postgres``), non installé
+  # dans l'env mypy par défaut.
+  "psycopg",
+  "psycopg.*",
+]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Les décorateurs @celery_app.task sont non typés (celery sans py.typed) ;
+# impossible de satisfaire disallow_untyped_decorators sans stubs celery.
+module = "logs_analyzer.tasks.*"
+disallow_untyped_decorators = false
+
+[[tool.mypy.overrides]]
+# Tests are allowed lighter typing
+module = "tests.*"
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+
+[dependency-groups]
+dev = [
+    "fakeredis>=2.23.0",
+    "moto[s3]>=5.2.1",
+    "pytest-xdist>=3.8.0",
+]

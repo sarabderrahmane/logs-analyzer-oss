@@ -1,0 +1,414 @@
+@import "tailwindcss";
+
+/* ============================================================================
+   Logs Analyzer — Refonte (design Claude Design)
+   Bascule dark → light : surfaces blanches sur fond ardoise clair, accent
+   bleu unique #2E5CE6, typographie IBM Plex Sans / Mono. Les noms de tokens
+   sémantiques (bg, bg-2, line, text-N…) sont conservés : la plupart des
+   composants les référencent, la refonte se propage donc par le thème.
+   ========================================================================== */
+
+@theme {
+  --font-sans: var(--font-inter, "IBM Plex Sans"), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains, "IBM Plex Mono"), ui-monospace, monospace;
+
+  /* Surfaces : bg = page (ardoise clair), bg-2 = carte (blanc pur),
+   * bg-3 = surface surélevée discrète (sidebar session, en-têtes). */
+  --color-bg: #F4F6F9;
+  --color-bg-2: #FFFFFF;
+  --color-bg-3: #FBFCFE;
+  /* line = filet principal des cartes ; line-2 = bordure des champs /
+   * boutons secondaires (un cran plus marqué). */
+  --color-line: #E3E8EF;
+  --color-line-2: #D8DFE9;
+
+  /* Échelle de texte, du plus contrasté au plus discret. text / text-2 /
+   * text-3 portent le corps de texte (AA sur blanc et sur #F4F6F9) ; text-4
+   * et text-5 sont réservés aux micro-labels capitales et aux indices. */
+  --color-text: #101828;
+  --color-text-2: #3B4B63;
+  --color-text-3: #5B6B82;
+  --color-text-4: #8A97A8;
+  --color-text-5: #98A2B3;
+
+  --color-blue: #2E5CE6;
+  --color-blue-2: #244BBD;
+  --color-violet: #6941C6;
+  --color-amber: #B45309;
+  --color-emerald: #12915F;
+  --color-emerald-2: #12915F;
+  --color-emerald-3: #16A34A;
+  --color-pink: #C0398A;
+  --color-cyan: #0E7490;
+  --color-red: #D92D20;
+  --color-red-2: #E4483C;
+  --color-red-3: #F87171;
+  --color-orange: #EA580C;
+  --color-yellow: #CA8A04;
+  --color-grey: #8A97A8;
+  --color-grey-2: #B4BECC;
+
+  /* T-F-02 — chevron du <Select> exposé en custom property pour rester
+   * en pur className (zéro style inline côté composant). */
+  --select-chevron:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none'><path d='M3 5l4 4 4-4' stroke='%238A97A8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+html {
+  background: var(--color-bg);
+  color: var(--color-text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Refonte light : plus de halo décoratif (le glow bleu appartenait au thème
+ * navy). On garde la règle neutralisée pour ne rien casser côté z-index. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+::selection {
+  background: var(--color-blue);
+  color: white;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #d4dbe5;
+  border-radius: 6px;
+  border: 2px solid var(--color-bg);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #c4cedc;
+}
+
+.ui-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.eyebrow {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--color-text-4);
+}
+
+.section-num {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--color-text-5);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+table {
+  font-variant-numeric: tabular-nums;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fade-up {
+  animation: fadeUp 0.5s cubic-bezier(0.16, 0.84, 0.32, 1) backwards;
+}
+
+@keyframes pulseRing {
+  0%, 100% {
+    box-shadow: 0 0 0 0 currentColor;
+    opacity: 1;
+  }
+  50% {
+    box-shadow: 0 0 0 4px transparent;
+    opacity: 0.6;
+  }
+}
+
+.live-dot {
+  animation: pulseRing 1.6s ease-in-out infinite;
+}
+
+.app {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: 100vh;
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.content {
+  padding: 24px 32px 60px;
+  flex: 1;
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 8px 16px;
+  border-radius: 7px;
+  border: none;
+  cursor: pointer;
+  background: var(--color-blue);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  transition: filter 0.12s, transform 0.12s;
+  text-decoration: none;
+}
+.btn-primary:hover {
+  filter: brightness(1.08);
+}
+.btn-primary:active {
+  transform: translateY(1px);
+}
+
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 8px 14px;
+  border-radius: 7px;
+  border: 1px solid var(--color-line-2);
+  background: #fff;
+  color: var(--color-text-2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.12s, color 0.12s, background 0.12s;
+  text-decoration: none;
+}
+.btn-ghost:hover {
+  border-color: #c4cedc;
+  background: #f6f8fb;
+  color: var(--color-text);
+}
+
+.input-dark {
+  width: 100%;
+  background: #fff;
+  border: 1px solid var(--color-line-2);
+  padding: 8px 11px;
+  border-radius: 7px;
+  color: var(--color-text);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+.input-dark:focus {
+  border-color: var(--color-blue);
+  box-shadow: 0 0 0 3px rgba(46, 92, 230, 0.15);
+}
+.input-dark::placeholder {
+  color: var(--color-text-5);
+}
+
+.card {
+  background: var(--color-bg-2);
+  border-radius: 10px;
+  border: 1px solid var(--color-line);
+  padding: 20px;
+  position: relative;
+}
+
+.card-grad {
+  background: #fff;
+  border-radius: 10px;
+  border: 1px solid var(--color-line);
+  padding: 16px;
+  position: relative;
+  overflow: hidden;
+}
+
+.tag {
+  display: inline-block;
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.session-row {
+  transition: background 0.15s;
+}
+.session-row:hover {
+  background: #f6f8fb;
+}
+
+/* T-F-06 — utilities pour upload page (en attendant T-F-02/03 design system) */
+
+.back-link {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-text-4);
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+  border-radius: 4px;
+  padding: 2px 4px;
+  margin-left: -4px;
+}
+.back-link:hover {
+  color: var(--color-text);
+}
+.back-link:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 2px;
+  color: var(--color-text);
+}
+
+.eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-blue);
+  font-weight: 700;
+  margin-bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.eyebrow .live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-blue);
+  color: var(--color-blue);
+  box-shadow: 0 0 8px var(--color-blue);
+}
+
+.form-error {
+  padding: 12px 16px;
+  background: #fdeceb;
+  border-left: 2px solid var(--color-red);
+  border-radius: 0 6px 6px 0;
+}
+.form-error-tag {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-red);
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+/* T-F-06 — pulsation utilisée par IngestProgress.StatusDot. Distincte de
+ * `pulseRing` (.live-dot) car opacity-only sans propagation box-shadow. */
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Respecte la préférence utilisateur d'animation réduite (a11y baseline). */
+@media (prefers-reduced-motion: reduce) {
+  .live-dot,
+  .fade-up {
+    animation: none !important;
+  }
+}
+
+/* T-F-04 — focus-visible global. La plupart des composants ui/* posent
+ * eux-mêmes leur ring (focus-visible:ring-2). Ce fallback couvre les
+ * éléments interactifs sans handler explicite (Link, native button non
+ * stylé, etc.). */
+:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Skip-to-content link rendu invisible jusqu'au focus clavier. */
+.skip-to-content {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 8px 16px;
+  background: var(--color-bg-3);
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--color-line-2);
+  border-radius: 6px;
+  z-index: 100;
+  transform: translateY(-200%);
+  transition: transform 0.15s;
+}
+.skip-to-content:focus-visible {
+  transform: translateY(8px) translateX(8px);
+}
+
+@media print {
+  body {
+    background: white;
+    color: black;
+  }
+}

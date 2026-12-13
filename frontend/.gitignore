@@ -1,0 +1,10 @@
+*.lcov
+/coverage/
+playwright-report/
+test-results/
+.playwright/
+storybook-static/
+e2e/.auth/
+
+# Logs de dev locaux (outillage codex / serveurs manuels)
+.codex-*.log

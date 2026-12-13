@@ -1,0 +1,29 @@
+FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+
+# Dépendances système (selectolax / lexbor + libs).
+# Pour les uploads .rar : installe `unrar` (RARLAB, repo non-free, support
+# RAR5 complet) en backend principal, puis `unar` (GPL, main) et `bsdtar`
+# (libarchive, main) en fallbacks. rarfile choisit le 1er disponible.
+RUN echo "deb http://deb.debian.org/debian bookworm non-free non-free-firmware" \
+        > /etc/apt/sources.list.d/non-free.list \
+    && apt-get update && apt-get install -y --no-install-recommends \
+        gcc \
+        libpq-dev \
+        unrar \
+        unar \
+        libarchive-tools \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY pyproject.toml ./
+COPY src ./src
+
+RUN pip install --upgrade pip && pip install -e .
+
+EXPOSE 8000
+CMD ["uvicorn", "logs_analyzer.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--reload"]

@@ -1,0 +1,4 @@
+66.249.66.1 - - [10/Apr/2026:14:00:00 +0200] "GET /page-fr HTTP/1.1" 200 5000 "-" "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+66.249.66.1 - - [10/Apr/2026:07:00:00 -0500] "GET /page-us HTTP/1.1" 200 5000 "-" "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+66.249.66.1 - - [10/Apr/2026:21:00:00 +0900] "GET /page-jp HTTP/1.1" 200 5000 "-" "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+66.249.66.1 - - [10/Apr/2026:12:00:00 +0000] "GET /page-utc HTTP/1.1" 200 5000 "-" "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"

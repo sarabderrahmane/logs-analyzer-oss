@@ -1,0 +1,236 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+          cache-dependency-glob: "backend/pyproject.toml"
+
+      - name: Setup Python
+        run: uv python install ${{ matrix.python }}
+
+      - name: Create venv & install deps
+        working-directory: backend
+        # uv sync installe les deps projet + l'extra dev + le groupe dev
+        # (moto, pytest-xdist) depuis uv.lock — l'ancien `uv pip install
+        # -e .[dev]` ignorait [dependency-groups] et cassait les tests moto.
+        run: uv sync --python ${{ matrix.python }} --extra dev
+
+      - name: Ruff lint (strict)
+        working-directory: backend
+        run: uv run ruff check src tests
+
+      - name: Ruff format check (strict)
+        working-directory: backend
+        run: uv run ruff format --check src tests
+
+      - name: Mypy strict
+        working-directory: backend
+        run: uv run mypy src
+
+      - name: Pytest + coverage
+        working-directory: backend
+        run: |
+          uv run pytest tests \
+            -n auto --dist loadfile \
+            --cov=logs_analyzer \
+            --cov-report=xml \
+            --cov-report=term \
+            --junitxml=junit.xml
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.python }}
+          path: |
+            backend/coverage.xml
+            backend/junit.xml
+          retention-days: 14
+
+  backend-postgres:
+    name: Backend Postgres (metadata)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: logs
+          POSTGRES_PASSWORD: logs
+          POSTGRES_DB: logs_meta
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U logs"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+          cache-dependency-glob: "backend/pyproject.toml"
+
+      - name: Setup Python
+        run: uv python install 3.12
+
+      # Valide le chemin PostgreSQL de la couche metadata (phase 4.4) : on
+      # installe l'extra `postgres` (psycopg) en plus de dev.
+      - name: Create venv & install deps (+ postgres extra)
+        working-directory: backend
+        run: uv sync --python 3.12 --extra dev --extra postgres
+
+      - name: PG metadata smoke
+        working-directory: backend
+        env:
+          METADATA_DB_URL: postgresql://logs:logs@localhost:5432/logs_meta
+        run: uv run pytest tests/integration/test_metadata_pg_smoke.py -v
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript check
+        run: npm run typecheck
+
+      - name: Vitest unit tests + coverage
+        run: npm run test:coverage
+
+      - name: Production build
+        run: npm run build
+
+      - name: Bundle budget guard
+        run: npm run bundle:check
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage
+          path: frontend/coverage
+          retention-days: 14
+          if-no-files-found: ignore
+
+  frontend-e2e:
+    name: Frontend e2e (Playwright + axe)
+    runs-on: ubuntu-latest
+    needs: frontend
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Le webServer Playwright démarre le backend e2e via
+      # `uv run --directory ../backend python tests/e2e_serve.py` —
+      # sans uv ni deps backend, le job échouait en exit 127 (et n'avait
+      # jamais tourné : il était systématiquement skippé tant que le job
+      # frontend était rouge).
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+          cache-dependency-glob: "backend/pyproject.toml"
+
+      - name: Install backend deps (e2e server)
+        working-directory: backend
+        run: uv sync --extra dev
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright tests
+        run: npm run test:e2e
+        env:
+          CI: "true"
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report
+          retention-days: 14
+          if-no-files-found: ignore
+
+  prod-smoke:
+    name: Prod stack smoke (auth ON)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build + up + smoke via BFF authentifié
+        run: bash scripts/smoke_prod.sh
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.prod.yml logs --tail 100
+
+  pre-commit:
+    name: Pre-commit hooks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pre-commit
+        run: pip install pre-commit
+      - name: Run pre-commit on changed files
+        # Sur PR, on lint uniquement les fichiers changés (rapide).
+        # Sur push main, on lint tout le repo.
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            pre-commit run --from-ref ${{ github.event.pull_request.base.sha }} --to-ref ${{ github.sha }}
+          else
+            pre-commit run --all-files
+          fi

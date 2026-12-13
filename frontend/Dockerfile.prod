@@ -1,0 +1,65 @@
+# Image Docker production du frontend Next.js (BFF auth — audit P0.1).
+#
+# Multi-stage : deps → build (standalone) → runtime node:20-alpine non-root.
+# `output: "standalone"` (next.config.ts) produit .next/standalone avec un
+# server.js autonome et un node_modules élagué — image finale ~150 MB.
+#
+# Usage :
+#   docker build -f Dockerfile.prod -t logs-analyzer-frontend:prod .
+#
+# Env attendues au runtime :
+#   BACKEND_URL    URL interne du backend (ex: http://backend:8000)
+#   AUTH_REQUIRED  "true" pour activer la garde de route middleware
+#   COOKIE_SECURE  "false" si déploiement HTTP interne (défaut: secure)
+
+# =============================================================================
+# Stage 1 — deps
+# =============================================================================
+FROM node:20-alpine AS deps
+
+WORKDIR /app
+# .npmrc porte legacy-peer-deps=true (Visx v3 peer-deps React <=18 vs
+# React 19 — runtime compatible, seul le range peer est conservateur).
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci
+
+# =============================================================================
+# Stage 2 — build
+# =============================================================================
+FROM node:20-alpine AS build
+
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY package.json .npmrc tsconfig.json next.config.ts postcss.config.mjs ./
+COPY src ./src
+COPY public ./public
+
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN npm run build
+
+# =============================================================================
+# Stage 3 — runtime
+# =============================================================================
+FROM node:20-alpine AS runtime
+
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0
+
+RUN addgroup -S app && adduser -S -G app -u 10001 app
+
+WORKDIR /app
+
+COPY --from=build --chown=app:app /app/.next/standalone ./
+COPY --from=build --chown=app:app /app/.next/static ./.next/static
+COPY --from=build --chown=app:app /app/public ./public
+
+USER app
+
+EXPOSE 3000
+
+HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=5 \
+    CMD wget -q -O /dev/null http://127.0.0.1:3000/login || exit 1
+
+CMD ["node", "server.js"]

@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Node
+node_modules/
+.next/
+next-env.d.ts
+tsconfig.tsbuildinfo
+
+# Data
+/data/
+backend/data/
+*.duckdb
+*.sqlite
+
+# Env
+.env
+.env.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Pytest scratch dirs (left behind by codex / parallel test runs)
+backend/.pytest-codex-temp/
+backend/.pytest-tmp/
+backend/.tmp/
+backend/.tmp-pytest-insights/
+backend/.tmp-root/
+backend/.tmp-root-escalated/
+backend/.tmp-review/
+backend/.tmp-review-*/
+
+# Tooling
+.claude/
+.smoke_tmp/
+
+# Logs de dev locaux (outillage codex / serveurs manuels)
+/.codex-*.log

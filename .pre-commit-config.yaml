@@ -1,0 +1,42 @@
+# Pre-commit hooks pour logs-analyzer.
+# Installation : `pre-commit install` depuis la racine du repo.
+# Run manuel : `pre-commit run --all-files`.
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-added-large-files
+        args: ["--maxkb=1024"]
+      - id: check-merge-conflict
+      - id: detect-private-key
+        # getting-started.md contient un exemple de payload SFTP avec un
+        # placeholder de clé PEM (en-tête BEGIN/END avec "..." au milieu,
+        # pas une vraie clé).
+        exclude: ^docs/getting-started\.md$
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    # Aligné sur la version de ruff du lockfile backend (uv run ruff --version).
+    rev: v0.15.12
+    hooks:
+      - id: ruff
+        args: [--fix, --exit-non-zero-on-fix]
+        files: ^backend/(src|tests)/.*\.py$
+      - id: ruff-format
+        files: ^backend/(src|tests)/.*\.py$
+
+# NB : pas de hook mypy ici. mirrors-mypy tourne dans un env synthétique où
+# chaque dépendance runtime typée (argon2, cryptography, sqlglot, google-auth…)
+# doit être dupliquée à la main — résultats faux et divergents de l'env réel.
+# Le typecheck strict et bloquant est fait en CI (job backend : `uv run mypy
+# src`) et en local via la même commande.
+#
+# NB : l'ancien hook local « ban print() in src » est couvert par la règle
+# Ruff T20 (flake8-print), déjà active dans [tool.ruff.lint] — avec
+# l'avantage de comprendre les `# noqa: T201` justifiés (CLI auth_service).

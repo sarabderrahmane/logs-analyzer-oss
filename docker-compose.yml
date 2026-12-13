@@ -1,0 +1,107 @@
+name: logs-analyzer
+
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --save "" --appendonly no
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      # T-B-59 — `Dockerfile` = prod multi-stage (gunicorn, non-root, image
+      # <200MB). `Dockerfile.dev` = dev avec --reload + bind-mount du src.
+      # Le compose dev pointe sur .dev pour préserver le workflow Phase 0-3.
+      dockerfile: Dockerfile.dev
+    restart: unless-stopped
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATA_DIR: /app/data
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      # Phase 1 — auto-trigger CrawlObserver. host.docker.internal route le
+      # trafic vers le crawlobserver tournant sur la machine hote (port 8899).
+      CRAWLOBSERVER_BASE_URL: ${CRAWLOBSERVER_BASE_URL:-http://host.docker.internal:8899/api}
+      CRAWLOBSERVER_BASIC_USER: ${CRAWLOBSERVER_BASIC_USER:-admin}
+      CRAWLOBSERVER_BASIC_PASSWORD: ${CRAWLOBSERVER_BASIC_PASSWORD:-crawlobserver}
+      GOOGLE_SERVICE_ACCOUNT_FILE: ${GOOGLE_SERVICE_ACCOUNT_FILE:-/secrets/gsc-service-account.json}
+      JWT_SECRET: ${JWT_SECRET:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD_ARGON2: ${ADMIN_PASSWORD_ARGON2:-}
+    ports:
+      - "${BACKEND_PORT:-8990}:8000"
+    volumes:
+      - ./backend/src:/app/src
+      - logs_data:/app/data
+      # Service Account JSON pour GSC + GA4. Mont en read-only depuis l'hote.
+      - ${GOOGLE_SA_HOST_PATH:-${HOME:-${USERPROFILE}}/.gsc}:/secrets:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health').read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    restart: unless-stopped
+    command: ["celery", "-A", "logs_analyzer.tasks.celery_app", "worker", "--loglevel=info", "--pool=solo"]
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATA_DIR: /app/data
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      # Phase 1 — auto-trigger CrawlObserver. host.docker.internal route le
+      # trafic vers le crawlobserver tournant sur la machine hote (port 8899).
+      CRAWLOBSERVER_BASE_URL: ${CRAWLOBSERVER_BASE_URL:-http://host.docker.internal:8899/api}
+      CRAWLOBSERVER_BASIC_USER: ${CRAWLOBSERVER_BASIC_USER:-admin}
+      CRAWLOBSERVER_BASIC_PASSWORD: ${CRAWLOBSERVER_BASIC_PASSWORD:-crawlobserver}
+      GOOGLE_SERVICE_ACCOUNT_FILE: ${GOOGLE_SERVICE_ACCOUNT_FILE:-/secrets/gsc-service-account.json}
+    volumes:
+      - ./backend/src:/app/src
+      - logs_data:/app/data
+      # Service Account JSON pour GSC + GA4. Mont en read-only depuis l'hote.
+      - ${GOOGLE_SA_HOST_PATH:-${HOME:-${USERPROFILE}}/.gsc}:/secrets:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      BACKEND_URL: ${BACKEND_URL:-http://backend:8000}
+      WATCHPACK_POLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "${FRONTEND_PORT:-3990}:3000"
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
+      - ./frontend/next.config.ts:/app/next.config.ts:ro
+      - frontend_next_cache:/app/.next
+    depends_on:
+      backend:
+        condition: service_started
+
+volumes:
+  logs_data:
+  frontend_next_cache:

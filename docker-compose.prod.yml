@@ -1,0 +1,99 @@
+name: logs-analyzer-prod
+
+# T-B-59 — déploiement production.
+#
+# Usage :
+#   docker compose -f docker-compose.prod.yml up -d
+#
+# Différences avec docker-compose.yml (dev) :
+# - Build sur `Dockerfile` (multi-stage, image <200MB).
+# - Pas de bind-mount du src (image scellée).
+# - gunicorn + uvicorn workers (CMD du Dockerfile).
+# - HEALTHCHECK CMD curl /health/ready.
+
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --save "" --appendonly no
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: json
+      DATA_DIR: /app/data
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      # Phase 3.4 — compteur de rate limit partagé entre les workers
+      # gunicorn (sinon chaque process a son propre bucket → quota ×4).
+      RATE_LIMIT_REDIS_URL: redis://redis:6379/2
+      AUTH_REQUIRED: "true"
+      # Secrets obligatoires (cf .env.prod.example pour les commandes de
+      # génération). ``:?`` fait échouer `docker compose up` immédiatement
+      # s'ils manquent — et le backend refuse de toute façon de booter
+      # sans (main._validate_auth_config).
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET manquant — voir .env.prod.example}"
+      ADMIN_EMAIL: "${ADMIN_EMAIL:?ADMIN_EMAIL manquant — voir .env.prod.example}"
+      ADMIN_PASSWORD_ARGON2: "${ADMIN_PASSWORD_ARGON2:?ADMIN_PASSWORD_ARGON2 manquant — voir .env.prod.example}"
+    ports:
+      - "${BACKEND_PORT:-8990}:8000"
+    volumes:
+      - logs_data:/app/data
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    command: ["celery", "-A", "logs_analyzer.tasks.celery_app", "worker", "--loglevel=info", "--pool=solo", "--beat"]
+    # Le HEALTHCHECK de l'image (curl :8000) n'a pas de sens pour un
+    # worker celery sans serveur HTTP — il resterait "unhealthy" à vie.
+    healthcheck:
+      disable: true
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: json
+      DATA_DIR: /app/data
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+    volumes:
+      - logs_data:/app/data
+    depends_on:
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+    restart: unless-stopped
+    environment:
+      # URL interne du backend pour le proxy BFF (jamais exposée au browser).
+      BACKEND_URL: http://backend:8000
+      # Active la garde de route middleware (aligné sur le backend).
+      AUTH_REQUIRED: "true"
+      # Cookies Secure exigent HTTPS. Passer à "false" UNIQUEMENT pour un
+      # déploiement HTTP interne de confiance (lab, VPN).
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  logs_data:
