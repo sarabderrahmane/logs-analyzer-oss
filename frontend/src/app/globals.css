@@ -24,19 +24,25 @@
 
   /* Échelle de texte, du plus contrasté au plus discret. text / text-2 /
    * text-3 portent le corps de texte (AA sur blanc et sur #F4F6F9) ; text-4
-   * et text-5 sont réservés aux micro-labels capitales et aux indices. */
+   * et text-5 sont réservés aux micro-labels capitales et aux indices.
+   * text-4 / text-5 : WCAG AA exige 4,5:1 même pour ces petits textes
+   * (scan axe des e2e). Les anciens gris #8A97A8 / #98A2B3 tombaient à
+   * 2,3–3:1 ; #5E6E84 tient 4,6:1 sur le fond le plus clair (#EEF2F6).
+   * La hiérarchie passe donc par la taille et la graisse, plus par le gris. */
   --color-text: #101828;
   --color-text-2: #3B4B63;
   --color-text-3: #5B6B82;
-  --color-text-4: #8A97A8;
-  --color-text-5: #98A2B3;
+  --color-text-4: #5E6E84;
+  --color-text-5: #5E6E84;
 
   --color-blue: #2E5CE6;
   --color-blue-2: #244BBD;
   --color-violet: #6941C6;
   --color-amber: #B45309;
-  --color-emerald: #12915F;
-  --color-emerald-2: #12915F;
+  /* #0A7349 : 5:1 sur les fonds verts pâles des badges (AA) ; #12915F
+   * n'y tenait que 3,4:1. */
+  --color-emerald: #0A7349;
+  --color-emerald-2: #0A7349;
   --color-emerald-3: #16A34A;
   --color-pink: #C0398A;
   --color-cyan: #0E7490;

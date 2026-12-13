@@ -4,7 +4,7 @@ test.describe("/upload", () => {
   test("renders the form with all fields", async ({ page }) => {
     await page.goto("/upload");
     await expect(
-      page.getByRole("heading", { level: 1, name: "Uploader des logs." }),
+      page.getByRole("heading", { level: 1, name: "Nouvelle session" }),
     ).toBeVisible();
     await expect(page.getByLabel("Label de la session")).toBeVisible();
     await expect(page.getByLabel("Site analysé (URL)")).toBeVisible();

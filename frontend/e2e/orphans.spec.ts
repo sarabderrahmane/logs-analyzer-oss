@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, expectSessionPage, test } from "./fixtures";
 
 /**
  * T-F-17 — e2e orphans page.
@@ -29,9 +29,7 @@ test.describe(`/sessions/${SESSION_ID}/waste/orphans`, () => {
 
     await page.goto(`/sessions/${SESSION_ID}/waste/orphans`);
 
-    await expect(
-      page.getByRole("heading", { level: 1, name: "URLs orphelines" }),
-    ).toBeVisible();
+    await expectSessionPage(page, "Gaspillage du crawl", "URLs orphelines");
     await expect(page.getByText("/orphan/0")).toBeVisible();
     await expect(page.getByLabel("Filtrer les URLs orphelines")).toBeVisible();
   });

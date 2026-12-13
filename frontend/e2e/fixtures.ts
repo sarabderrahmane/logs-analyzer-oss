@@ -1,4 +1,4 @@
-import { test as base, expect } from "@playwright/test";
+import { test as base, expect, type Page } from "@playwright/test";
 
 /**
  * T-F-09 — fixtures Playwright.
@@ -127,3 +127,26 @@ export const test = base.extend<MockedFixtures>({
 });
 
 export { expect };
+
+/**
+ * Depuis la refonte « Claude Design », le h1 d'une page de session porte
+ * le titre de la SECTION (ex. « Bots & IA »), partagé par plusieurs pages.
+ * La page elle-même s'identifie par l'onglet actif (``aria-current="page"``).
+ * On vérifie les deux : section affichée ET bon onglet actif.
+ */
+export async function expectSessionPage(
+  page: Page,
+  section: string,
+  tab?: string,
+): Promise<void> {
+  await expect(
+    page.getByRole("heading", { level: 1, name: section, exact: true }),
+  ).toBeVisible();
+  if (tab) {
+    await expect(
+      page
+        .getByRole("link", { name: tab, exact: true })
+        .and(page.locator('[aria-current="page"]')),
+    ).toBeVisible();
+  }
+}

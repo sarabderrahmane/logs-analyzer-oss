@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, expectSessionPage, test } from "./fixtures";
 
 /**
  * E2E — page /sessions/{id}/tools/scheduled-exports.
@@ -130,9 +130,7 @@ test.describe(`/sessions/${SESSION_ID}/tools/scheduled-exports`, () => {
     });
 
     // Heading rendu immédiatement par le SC.
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Exports planifiés" }),
-    ).toBeVisible();
+    await expectSessionPage(page, "Atelier", "Exports planifiés");
 
     // Schedule existant visible.
     await expect(page.getByText("0 6 * * *").first()).toBeVisible({

@@ -91,13 +91,12 @@ test.describe(`/sessions/${SESSION_ID} export jobs panel`, () => {
       },
     );
 
-    await page.goto(`/sessions/${SESSION_ID}`, {
+    // Depuis la refonte, le panneau vit sous l'onglet Atelier > Exports planifiés.
+    await page.goto(`/sessions/${SESSION_ID}/tools/scheduled-exports`, {
       waitUntil: "domcontentloaded",
       timeout: 90_000,
     });
 
-    // Le panneau est en LazyOnVisible — scroll au heading "Exports longs"
-    // pour déclencher l'IntersectionObserver et instancier le composant.
     await page
       .getByRole("heading", { level: 2, name: "Exports longs" })
       .scrollIntoViewIfNeeded({ timeout: 30_000 });

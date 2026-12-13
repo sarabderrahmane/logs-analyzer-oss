@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, expectSessionPage, test } from "./fixtures";
 
 /**
  * Phase 6.3 — e2e page /sessions/[id]/data/coverage (complétude des logs).
@@ -44,9 +44,7 @@ test.describe(`/sessions/${SESSION_ID}/data/coverage`, () => {
       }),
     );
     await page.goto(`/sessions/${SESSION_ID}/data/coverage`);
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Complétude des logs" }),
-    ).toBeVisible();
+    await expectSessionPage(page, "Données & confiance", "Complétude");
     await expect(page.getByText("80 %")).toBeVisible();
     await expect(page.getByText("2026-04-03")).toBeVisible();
     await expect(page.getByText("20/24 h")).toBeVisible();
@@ -79,14 +77,9 @@ test.describe(`/sessions/${SESSION_ID}/data/coverage`, () => {
       }),
     );
     await page.goto(`/sessions/${SESSION_ID}/data/log-manager`);
-    const nav = page.getByRole("navigation", { name: "Parcours de la session" });
-    await nav
-      .getByRole("link", { name: "Complétude des logs" })
-      .first()
-      .click();
+    // Refonte : les pages d'une section sont des onglets sous le header.
+    await page.getByRole("link", { name: "Complétude", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/sessions/${SESSION_ID}/data/coverage$`));
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Complétude des logs" }),
-    ).toBeVisible();
+    await expectSessionPage(page, "Données & confiance", "Complétude");
   });
 });

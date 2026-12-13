@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, expectSessionPage, test } from "./fixtures";
 
 /**
  * EXT-A — e2e page /sessions/[id]/neglected/desindexation-risk.
@@ -45,12 +45,7 @@ test.describe(`/sessions/${SESSION_ID}/neglected/desindexation-risk`, () => {
         }),
     );
     await page.goto(`/sessions/${SESSION_ID}/neglected/desindexation-risk`);
-    await expect(
-      page.getByRole("heading", {
-        level: 1,
-        name: "Pages en zone de désindexation",
-      }),
-    ).toBeVisible();
+    await expectSessionPage(page, "Pages délaissées", "Risque de désindexation");
     await expect(page.getByText("/legacy/old-1")).toBeVisible();
   });
 

@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, expectSessionPage, test } from "./fixtures";
 
 /**
  * T-F-45 — e2e annotations CRUD page.
@@ -28,9 +28,7 @@ test.describe(`/sessions/${SESSION_ID}/changes/annotations`, () => {
       return route.continue();
     });
     await page.goto(`/sessions/${SESSION_ID}/changes/annotations`);
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Annotations" }),
-    ).toBeVisible();
+    await expectSessionPage(page, "Quoi de neuf ?");
     await expect(page.getByText("Sample release")).toBeVisible();
   });
 

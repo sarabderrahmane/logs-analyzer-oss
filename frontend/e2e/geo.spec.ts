@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, expectSessionPage, test } from "./fixtures";
 
 /**
  * EXT-B — e2e GEO/AEO Score page.
@@ -33,9 +33,7 @@ test.describe(`/sessions/${SESSION_ID}/bots/geo`, () => {
       }),
     );
     await page.goto(`/sessions/${SESSION_ID}/bots/geo`);
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Score GEO / AEO" }),
-    ).toBeVisible();
+    await expectSessionPage(page, "Bots & IA", "Visibilité GEO");
     await expect(page.getByText("chatgpt-user")).toBeVisible();
     await expect(page.getByText("/best-seller")).toBeVisible();
   });

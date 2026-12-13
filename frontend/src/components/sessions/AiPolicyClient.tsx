@@ -115,7 +115,7 @@ export function AiPolicyClient({ bots }: { bots: AiBotInfo[] }) {
       </div>
 
       <div className="rounded-[10px] bg-[#101828] p-4">
-        <div className="mb-2.5 text-[10.5px] font-bold uppercase tracking-[0.1em] text-[#98A2B3]">
+        <div className="mb-2.5 text-[10.5px] font-bold uppercase tracking-[0.1em] text-text-5">
           robots.txt généré
         </div>
         <pre className="ui-mono m-0 whitespace-pre-wrap text-[11.5px] leading-[1.7] text-[#C9F5DC]">

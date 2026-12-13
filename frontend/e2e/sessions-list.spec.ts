@@ -4,13 +4,14 @@ test.describe("/sessions", () => {
   test("renders session list with KPIs", async ({ page }) => {
     await page.goto("/sessions");
     await expect(
-      page.getByRole("heading", { level: 1, name: "Sessions de logs" }),
+      page.getByRole("heading", { level: 1, name: "Sessions", exact: true }),
     ).toBeVisible();
     await expect(
       page.getByRole("link", { name: /Nouvelle session/i }).first(),
     ).toBeVisible();
-    // KPI Hits cumulés visible (data mockée = 21930)
-    await expect(page.getByText("Hits cumulés")).toBeVisible();
+    // KPI des hits ingérés (renommé « Hits cumulés » → « Hits ingérés · 30 j »
+    // par la refonte).
+    await expect(page.getByText("Hits ingérés · 30 j")).toBeVisible();
   });
 
   // NB : les anciens tests « empty state » et « backend down » mockaient

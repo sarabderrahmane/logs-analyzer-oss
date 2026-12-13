@@ -172,7 +172,7 @@ test.describe("/login — BFF auth flow (AUTH_REQUIRED=true)", () => {
     );
     expect(refreshBefore?.value).toBeTruthy();
 
-    const logoutBtn = page.getByRole("button", { name: /déconnexion/i });
+    const logoutBtn = page.getByRole("button", { name: /se déconnecter/i });
     await expect(logoutBtn).toBeVisible({ timeout: 10_000 });
     await logoutBtn.click({ noWaitAfter: true });
     await page.waitForURL("**/login", {

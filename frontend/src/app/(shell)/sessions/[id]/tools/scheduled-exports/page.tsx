@@ -1,4 +1,5 @@
 
+import { ExportJobsPanel } from "@/components/sessions/ExportJobsPanel";
 import { ScheduledExportsClient } from "@/components/sessions/scheduled-exports/ScheduledExportsClient";
 import { SectionCard } from "@/components/ui";
 
@@ -30,6 +31,16 @@ export default async function ScheduledExportsPage({ params }: PageProps) {
         description="Création / activation / édition / suppression. Les paramètres sont validés strictement côté serveur (whitelist + bornes alignées sur l'endpoint d'export manuel)."
       >
         <ScheduledExportsClient sessionId={id} />
+      </SectionCard>
+
+      {/* Remonté ici après la refonte (il n'était plus affiché nulle part) :
+          historique des exports async + relance d'un job échoué. */}
+      <SectionCard
+        eyebrow="Exports"
+        title="Exports longs"
+        description="Historique des exports async créés depuis cette session, avec reprise du téléchargement quand le fichier est prêt."
+      >
+        <ExportJobsPanel sessionId={id} />
       </SectionCard>
     </div>
   );

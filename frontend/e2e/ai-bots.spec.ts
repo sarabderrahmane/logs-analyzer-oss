@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, expectSessionPage, test } from "./fixtures";
 
 /**
  * T-F-43 — e2e ai-bots page (Phase 3 backend may be unavailable).
@@ -12,9 +12,7 @@ test.describe(`/sessions/${SESSION_ID}/bots/ai-bots`, () => {
       route.fulfill({ status: 404, body: "Not Found" }),
     );
     await page.goto(`/sessions/${SESSION_ID}/bots/ai-bots`);
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Crawlers IA" }),
-    ).toBeVisible();
+    await expectSessionPage(page, "Bots & IA", "Crawlers IA");
     await expect(page.getByRole("tab", { name: "Coverage" })).toBeVisible();
     await expect(page.getByRole("tab", { name: "Compliance" })).toBeVisible();
     await expect(page.getByRole("tab", { name: "Timeline" })).toBeVisible();

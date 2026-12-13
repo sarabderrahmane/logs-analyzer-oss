@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, expectSessionPage, test } from "./fixtures";
 
 /**
  * F5-01 — e2e crawl-by-bot page.
@@ -36,12 +36,7 @@ test.describe(`/sessions/${SESSION_ID}/bots/crawl-by-bot`, () => {
 
     await page.goto(`/sessions/${SESSION_ID}/bots/crawl-by-bot`);
 
-    await expect(
-      page.getByRole("heading", {
-        level: 1,
-        name: "Crawl par bot — analyse temporelle",
-      }),
-    ).toBeVisible();
+    await expectSessionPage(page, "Bots & IA", "Familles de bots");
     await expect(
       page.getByRole("button", { name: "Search engines", exact: true }),
     ).toBeVisible();

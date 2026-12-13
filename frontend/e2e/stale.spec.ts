@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, expectSessionPage, test } from "./fixtures";
 
 const SESSION_ID = "11111111-2222-3333-4444-555555555555";
 
@@ -20,9 +20,7 @@ test.describe(`/sessions/${SESSION_ID}/neglected/stale`, () => {
       }),
     );
     await page.goto(`/sessions/${SESSION_ID}/neglected/stale`);
-    await expect(
-      page.getByRole("heading", { level: 1, name: /URLs stale/i }),
-    ).toBeVisible();
+    await expectSessionPage(page, "Pages délaissées", "Pages non visitées");
     const periodSelect = page.getByLabel("Période minimum sans hit");
     await expect(periodSelect).toBeVisible();
     await periodSelect.selectOption("60");
